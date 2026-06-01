@@ -1,0 +1,166 @@
+﻿LAPORAN TUGAS BESAR PENGKODEAN AMAN
+Analisis Kerentanan Voucher Abuse pada Sistem E-Commerce : Root Cause Reconstruction, State Machine, dan Secure Design Review
+Dipersiapkan oleh:
+Rexy Anggana Malisan (230712390)
+Reinardus Lintang Adhi Pratama (230712568)
+Marshall Putra Agdania (230712324)
+Andika Pratama Setyo Wicaksono (230712626)
+Yonatan Adi Cahyoningrat (230712440)
+Feren Nicholas Wijaya (230712432)
+Darren Santiago Charlie (230712408)
+Gretelia Faustine (230712322)
+Steven Jaya Nainggolan (230712558)
+Evan Bisma Daniswara (230712415)
+Virgilius Anselmus Cesarre Baros Winarto (230712409)
+PROGRAM STUDI INFORMATIKA FAKULTAS TEKNOLOGI INDUSTRI UNIVERSITAS ATMA JAYA YOGYAKARTA
+BAB I PENDAHULUAN
+Kasus atau sistem yang dipilih
+Dalam beberapa tahun terakhir, perkembangan teknologi informasi telah mendorong pertumbuhan pesat pada sektor e-commerce, khususnya dalam hal inovasi fitur untuk meningkatkan keterlibatan pengguna. Salah satu fitur yang paling umum digunakan adalah mekanisme promosi berbasis voucher diskon, cashback, maupun insentif transaksi lainnya. Fitur ini dirancang untuk meningkatkan daya tarik platform serta mendorong perilaku konsumtif pengguna melalui strategi pemasaran berbasis insentif.
+Namun demikian, kompleksitas aturan bisnis yang mendasari sistem promosi tersebut sering kali menjadi sumber kerentanan yang tidak mudah terdeteksi, terutama apabila aturan tersebut tidak dimodelkan secara eksplisit dalam sistem. Hal ini menjadikan sistem e-commerce rentan terhadap serangan yang bersifat business logic vulnerability, yaitu jenis kerentanan yang tidak disebabkan oleh kesalahan teknis pada kode, melainkan akibat kelemahan dalam desain logika bisnis itu sendiri.
+Salah satu contoh nyata dari kerentanan ini adalah kasus penyalahgunaan voucher promosi yang terjadi pada platform e-commerce Tokopedia pada tahun 2023. Dalam kasus tersebut, voucher diskon dengan nilai tertentu yang seharusnya dibatasi penggunaannya, baik dari sisi jumlah penggunaan, segmentasi pengguna, maupun kondisi transaksi, justru dapat diakses dan digunakan secara luas oleh banyak pengguna tanpa kontrol yang memadai. Hal ini menyebabkan terjadinya lonjakan transaksi yang tidak wajar dalam waktu singkat.
+Lebih lanjut, berdasarkan laporan yang dipublikasikan, kerugian yang ditimbulkan akibat eksploitasi kerentanan ini mencapai miliaran rupiah. Hal ini menunjukkan bahwa dampak dari kegagalan dalam mendesain sistem yang aman tidak hanya bersifat teknis, tetapi juga memiliki konsekuensi finansial yang signifikan bagi organisasi.
+Selain itu, terdapat pula kasus lain yang berkaitan dengan penyalahgunaan sistem voucher melalui pembuatan akun fiktif dalam jumlah besar. Dalam skenario ini, pelaku secara sistematis membuat ribuan akun pengguna dan memanfaatkan voucher promosi secara berulang untuk mendapatkan keuntungan finansial secara tidak sah. Fenomena ini mengindikasikan bahwa sistem tidak memiliki mekanisme pembatasan berbasis identitas pengguna maupun deteksi anomali yang memadai.
+Dari perspektif konseptual, kedua kasus tersebut menunjukkan bahwa sistem tidak memodelkan aturan penggunaan voucher sebagai bagian eksplisit dari domain model. Voucher hanya direpresentasikan sebagai entitas pasif yang tidak memiliki batasan penggunaan yang ketat, sehingga sistem memungkinkan terbentuknya kondisi di mana voucher dapat digunakan secara tidak sah tanpa adanya mekanisme pencegahan yang efektif.
+Dengan demikian, dapat disimpulkan bahwa permasalahan utama dalam kasus ini bukanlah kesalahan implementasi teknis semata, melainkan kegagalan dalam mendesain model domain yang mampu membatasi ruang state valid (valid state space). Sistem tidak memiliki mekanisme struktural untuk mencegah terbentuknya state berbahaya, seperti penggunaan voucher secara berulang, penggunaan oleh pengguna yang tidak berhak, serta penggabungan voucher secara tidak sah (voucher stacking).
+Oleh karena itu, diperlukan pendekatan yang lebih sistematis dalam merancang sistem yang aman, salah satunya melalui penerapan prinsip Secure by Design. Pendekatan ini menekankan bahwa keamanan harus diintegrasikan sejak tahap perancangan sistem, bukan hanya ditambahkan sebagai lapisan validasi tambahan pada tahap implementasi.
+Link kasus :
+Blunder Epic Voucher Diskon Tokopedia Rugi 7 Miliar | Sonar Platform https://sonarplatform.com/id/blunder-epic-voucher-diskon-tokopedia-rugi-7-miliar/ Transaksi Voucher Fiktif di Tokopedia | JatimNet
+https://jatimnet.com/transaksi-voucher-fiktif-di-tokopedia-pemilik-akun-original-mr-crabs-ditangkap
+B.Tujuan Tugas
+BAB II ISI
+2.1 Tahap 1:Root Cause Reconstruction & Invariant Design
+2.1.1 Model Domain Awal
+Pada tahap awal, dilakukan analisis terhadap model domain yang digunakan dalam mini project versi tidak aman. Model ini merepresentasikan sistem voucher secara sederhana dengan entitas utama berupa Voucher, Order, dan VoucherService. Dalam implementasi ini, voucher hanya diperiksa melalui metode validasi umum tanpa mempertimbangkan batasan penggunaan maupun hubungan dengan penggun
+Model domain ini tidak memiliki representasi eksplisit terhadap konsep penggunaan voucher, sehingga sistem tidak memiliki mekanisme untuk membatasi perilaku voucher dalam konteks transaksi.
+2.1.2 State Berbahaya yang Direpresentasikan
+Berdasarkan hasil implementasi mini project, sistem tidak aman memungkinkan terbentuknya beberapa state berbahaya yang secara langsung mencerminkan kondisi pada kasus Tokopedia.
+Ketiadaan pembatasan dalam model domain menyebabkan sistem mampu merepresentasikan berbagai kondisi yang seharusnya tidak diperbolehkan dalam sistem yang aman.embatasi perilaku voucher.
+State berbahaya tersebut meliputi:
+Voucher digunakan berulang kali
+Dalam mini project, voucher dapat digunakan berkali-kali melalui perulangan tanpa batas, yang ditunjukkan melalui simulasi loop..
+Voucher Stacking
+Sistem memungkinkan lebih dari satu voucher digunakan dalam satu transaksi tanpa validasi aturan bisnis.
+Pengunaan oleh Pengguna Tidak Sah
+Sistem tidak membedakan antara voucher yang sudah digunakan dan yang belum digunakan.Kondisi ini sejalan dengan kasus Tokopedia, di mana voucher dapat digunakan secara massal tanpa pembatasan yang jelas.
+2.1.3 Analisis Root Cause
+Hasil analisis menunjukkan bahwa kerentanan ini disebabkan oleh kegagalan dalam memodelkan aturan bisnis sebagai bagian dari domain sistem. Secara spesifik:
+Tidak adanya domain primitive untuk merepresentasikan penggunaan voucher
+Tidak adanya invariant yang membatasi jumlah penggunaan
+Tidak adanya validasi terhadap pengguna
+Tidak adanya kontrol terhadap state penggunaan voucher
+Dalam perspektif Secure by Design, sistem masih mengizinkan invalid state untuk direpresentasikan, yang merupakan akar dari kerentanan voucher abuse.
+2.1.4 Perbaikan dengan Domain Primitive
+Dalam perspektif Secure by Design, sistem masih mengizinkan invalid state untuk direpresentasikan, yang merupakan akar dari kerentanan voucher abuse.
+Invariant yang diterapkan:
+Voucher hanya dapat digunakan satu kali
+Voucher tidak dapat digunakan kembali setelah digunakan
+Sistem menolak penggunaan jika batas dilanggar
+2.1.5 Implementasi Mini Project (Perbandingan Kode)
+Versi Tidak Aman (Mini Project)
+Kode berikut merupakan implementasi mini project versi tidak aman:
+Contoh di Project Mini
+Simulasi Menunjukan bahwa voucher dapat digunakan berulang kali tanpa batas:
+Percobaan 1 → total: 900
+Percobaan 2 → total: 800
+Percobaan 3 → total: 700
+Hal ini merepresentasikan kondisi pada kasus nyata, di mana voucher digunakan secara massal tanpa control
+Versi Aman (Mini Project)
+Contoh di Project Mini
+Output
+Percobaan 1 → berhasil
+Percobaan 2 → gagal
+Percobaan 3 → gagal
+Perbaikan ini memastikan bahwa voucher tidak dapat digunakan lebih dari satu kali, sehingga state berbahaya tidak dapat direpresentasikan.
+2.2 Tahap 2: State Machine & Temporal Invariant
+2.2.1 State Machine
+Untuk mengontrol alur penggunaan voucher, mini project mengimplementasikan state machine sebagai berikut:
+2.2.2 State Machine
+Aturan yang diterapkan:
+Voucher harus divalidasi sebelum digunakan
+Voucher hanya dapat digunakan satu kali
+State tidak dapat dilompati
+REJECTED merupakan state terminal
+Dengan aturan ini, sistem tidak hanya membatasi kondisi, tetapi juga urutan proses.
+2.2.3 Implementasi pada Mini Project
+Mini project menggunakan struktur berikut:
+const VoucherState = {
+UNUSED: "UNUSED",
+VALIDATED: "VALIDATED",
+APPLIED: "APPLIED",
+COMPLETED: "COMPLETED",
+REJECTED: "REJECTED",
+};
+function validateSafePromo(promo, user) {
+if (state.safe.sessionState !== VoucherState.UNUSED) {
+return { ok: false, reason: "State harus UNUSED." };
+}
+if (!promo) {
+return { ok: false, reason: "Kode promo tidak ditemukan." };
+}
+if (!promo.eligibleUsers.includes(user)) {
+return { ok: false, reason: "User tidak eligible." };
+}
+if (promo.usageCount >= promo.maxUsage) {
+return { ok: false, reason: "Voucher sudah mencapai batas penggunaan." };
+}
+return { ok: true };
+}
+function applySafePromo(code, user) {
+const promo = findSafePromo(code);
+const verdict = validateSafePromo(promo, user);
+if (!verdict.ok) {
+state.safe.sessionState = VoucherState.REJECTED;
+return;
+}
+state.safe.sessionState = VoucherState.VALIDATED;
+state.safe.sessionState = VoucherState.APPLIED;
+}
+function completeSafeOrder() {
+if (state.safe.sessionState !== VoucherState.APPLIED) {
+return;
+}
+state.safe.sessionState = VoucherState.COMPLETED;
+}
+State machine ini memastikan bahwa setiap penggunaan voucher mengikuti alur yang valid.
+2.3 Tahap 3: Mini-Project Secure Design Review
+2.3.1 Gambaran Mini Project
+Mini project ini dirancang sebagai simulasi sistem voucher dalam e-commerce yang terdiri dari dua versi:
+Sistem Tidak Aman
+Voucher dapat digunakan tanpa batas dan tanpa validasi
+Sistem Aman
+Voucher dibatasi menggunakan domain primitive dan state machine
+Flow Sistem Mini Project
+2.3.3 Review Desain
+2.3.4 Analisis Kesuluruhan
+Mini project menunjukkan bahwa pendekatan Secure by Design mampu:
+membatasi penggunaan voucher
+mencegah state berbahaya
+mengontrol alur sistem
+Dengan demikian, sistem tidak hanya mendeteksi kesalahan, tetapi mencegahnya sejak awal.
+BAB III PENUTUP
+3.1 Kesimpulan
+Berdasarkan hasil analisis yang telah dilakukan terhadap kerentanan voucher abuse pada sistem e-commerce, dapat disimpulkan bahwa permasalahan utama yang terjadi bukan semata-mata disebabkan oleh kesalahan implementasi teknis, melainkan oleh kegagalan dalam memodelkan aturan bisnis secara eksplisit dalam domain sistem. Sistem awal tidak memiliki mekanisme yang mampu membatasi bagaimana voucher digunakan, oleh siapa voucher dapat digunakan, serta dalam kondisi apa voucher tersebut dianggap valid.
+Hasil dari mini project yang dikembangkan dalam penelitian ini menunjukkan bahwa sistem tanpa pembatasan domain memungkinkan terbentuknya berbagai state berbahaya, seperti penggunaan voucher secara berulang, penggunaan oleh pengguna yang tidak berhak, serta penggabungan voucher secara tidak sah (voucher stacking). Kondisi ini secara langsung merepresentasikan kasus nyata yang terjadi pada platform Tokopedia, di mana voucher dapat digunakan secara massal tanpa kontrol yang memadai dan menyebabkan kerugian finansial dalam skala besar.
+Melalui pendekatan Secure by Design, dilakukan perbaikan terhadap sistem dengan memperkenalkan domain primitive berupa VoucherUsage, yang berfungsi untuk membatasi jumlah penggunaan voucher, serta penerapan state machine untuk mengontrol alur penggunaan voucher secara eksplisit. Dengan adanya perbaikan ini, sistem tidak hanya melakukan validasi terhadap kondisi tertentu, tetapi juga membatasi ruang valid state sehingga kondisi yang tidak sah tidak dapat direpresentasikan dalam sistem.
+Hasil simulasi dalam mini project menunjukkan bahwa sistem yang telah diperbaiki mampu menolak penggunaan voucher setelah batas penggunaan tercapai, serta memastikan bahwa setiap proses penggunaan voucher mengikuti urutan state yang valid. Hal ini menunjukkan bahwa pendekatan berbasis invariant dan state machine secara efektif mampu mencegah eksploitasi yang sebelumnya dimungkinkan oleh desain awal sistem.
+Dengan demikian, dapat disimpulkan bahwa keamanan sistem tidak hanya bergantung pada validasi pada level implementasi, tetapi sangat ditentukan oleh kekuatan desain domain. Sistem yang tidak memodelkan aturan bisnis secara eksplisit akan selalu rentan terhadap eksploitasi, meskipun secara teknis berjalan dengan benar. Oleh karena itu, penerapan prinsip Secure by Design menjadi sangat penting dalam pengembangan sistem yang aman dan robust.
+3.2 Saran
+Berdasarkan hasil analisis dan implementasi yang telah dilakukan, terdapat beberapa saran yang dapat dipertimbangkan untuk pengembangan sistem yang lebih aman di masa mendatang :
+sistem e-commerce yang menggunakan mekanisme voucher disarankan untuk menerapkan domain primitive secara konsisten dalam merepresentasikan aturan bisnis yang kritis. Dengan cara ini, batasan seperti jumlah penggunaan voucher, validitas pengguna, serta kondisi transaksi dapat ditegakkan secara struktural, bukan hanya melalui validasi prosedural yang rentan untuk terlewatkan.
+penggunaan state machine sebaiknya diimplementasikan pada setiap proses yang memiliki alur kompleks, seperti penggunaan voucher, proses pembayaran, maupun pengelolaan transaksi. Dengan adanya state machine, sistem dapat memastikan bahwa setiap proses hanya dapat berjalan melalui jalur yang valid dan tidak memungkinkan terjadinya transisi state yang melanggar aturan.
+sistem perlu dilengkapi dengan mekanisme tambahan seperti transaction management dan concurrency control untuk mencegah terjadinya race condition, terutama pada skenario di mana banyak pengguna mencoba menggunakan voucher secara bersamaan. Tanpa mekanisme ini, bahkan sistem yang telah memiliki invariant tetap berpotensi mengalami eksploitasi dalam kondisi tertentu.
+implementasi logging dan monitoring yang komprehensif sangat diperlukan untuk mendeteksi pola penggunaan yang tidak wajar, seperti lonjakan transaksi secara tiba-tiba atau aktivitas dari akun dalam jumlah besar. Hal ini penting untuk memberikan lapisan perlindungan tambahan di luar desain domain.
+pengembangan sistem ke depan disarankan untuk selalu mempertimbangkan aspek keamanan sejak tahap perancangan awal (security by design), bukan hanya sebagai tambahan setelah sistem selesai dibangun. Pendekatan ini akan memastikan bahwa sistem tidak hanya aman secara teknis, tetapi juga secara konseptual mampu mencegah terbentuknya kondisi yang tidak valid..
+DAFTAR PUSTAKA
+[1] Sonar Platform, “Blunder Epic Voucher Diskon Tokopedia Rugi 7 Miliar,” 2023. [Online]. Available: https://sonarplatform.com/id/blunder-epic-voucher-diskon-tokopedia-rugi-7-miliar/
+[2] JatimNet, “Transaksi Voucher Fiktif di Tokopedia Pemilik Akun Original Mr Crabs Ditangkap,” 2023. [Online]. Available: https://jatimnet.com/transaksi-voucher-fiktif-di-tokopedia-pemilik-akun-original-mr-crabs-ditangkap
+[3] OWASP Foundation, “Business Logic Vulnerability,” 2021. [Online]. Available: https://owasp.org/www-community/vulnerabilities/Business_logic_vulnerability
+[4] OWASP Foundation, “OWASP Top 10: A01 Broken Access Control,” 2021. [Online]. Available: https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+[5] PortSwigger, “Business Logic Vulnerabilities,” 2024. [Online]. Available: https://portswigger.net/web-security/logic-flaws
+[6] D. B. Johnsson, D. Deogun, and D. Sawano, Secure by Design. Manning Publications, 2019.
+[7] E. Evans, Domain-Driven Design: Tackling Complexity in the Heart of Software. Addison-Wesley, 2003.
+OWASPFoundation,“BusinessLogicVulnerability,”2021.[Online].Available: https://owasp.org/www-community/vulnerabilities/Business_logic_vulnerability
+OWASP Foundation, “OWASP Top 10: A01 Broken Access Control,” 2021. [Online]. Available: https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+PortSwigger,“BusinessLogicVulnerabilities,”2024.[Online].Available: https://portswigger.net/web-security/logic-flaws
+D. B. Johnsson, D. Deogun, and D. Sawano, Secure by Design. Manning Publications, 2019.
+E. Evans, Domain-Driven Design: Tackling Complexity in the Heart of Software. Addison- Wesley, 2003.
